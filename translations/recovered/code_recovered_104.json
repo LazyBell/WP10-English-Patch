@@ -1,0 +1,88 @@
+{
+"set": [
+[
+"0x5d4e7",
+"Auctioneer\u0000"
+],
+[
+"0x1698cd",
+"EU Farm Mgr\u0000"
+],
+[
+"0x1698e6",
+"US Farm Mgr\u0000"
+],
+[
+"0x2c1927",
+"Kappaki\u0000"
+],
+[
+"0x2c1932",
+"Nagamine\u0000"
+],
+[
+"0x91fdb6",
+"Auto Hist Train 1\u0000"
+],
+[
+"0x91fdae",
+"Auto Hist Train 2\u0000"
+],
+[
+"0x91fda6",
+"Auto Hist Train 3\u0000"
+],
+[
+"0x75ad50",
+"Unique Traits Avail\u0000"
+],
+[
+"0x75cfaa",
+"Import slots: %y (incl foreign-trained)\u0000"
+],
+[
+"0x7f2e31",
+"Horse of Yr\u0000"
+],
+[
+"0x8d99c6",
+"Sire %s  Dam %s\nOwner %s  Brdr %s%s\nMajor Wins  %s  %s\u0000"
+],
+[
+"0x878962",
+"Red\u0000"
+],
+[
+"0x878975",
+"Orange\u0000"
+],
+[
+"0x878980",
+"Yellow\u0000"
+],
+[
+"0x8789a1",
+"Purple\u0000"
+],
+[
+"0x8789ac",
+"Pink\u0000"
+],
+[
+"0x8789b7",
+"Gray\u0000"
+],
+[
+"0x8793d5",
+"Color\u0000"
+]
+],
+"drop": [
+"0x2a2410",
+"0x2a249c",
+"0x2a24a3",
+"0x2a24ac",
+"0x2a24b3",
+"0x8f95c5"
+]
+}

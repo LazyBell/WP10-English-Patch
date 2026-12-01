@@ -26,6 +26,7 @@ __declspec(dllimport) BOOL WINAPI IsWindowUnicode(HANDLE);
 __declspec(dllimport) HANDLE WINAPI SetWindowsHookExA(int,long long (WINAPI*)(int,u64,long long),HANDLE,DWORD);
 __declspec(dllimport) long long WINAPI CallNextHookEx(HANDLE,int,u64,long long);
 __declspec(dllimport) void* WINAPI AddVectoredExceptionHandler(u32,long (WINAPI*)(void*));
+__declspec(dllimport) BOOL WINAPI TerminateProcess(HANDLE,u32);
 typedef struct { unsigned short y,mo,dw,d,h,mi,s,ms; } ST_;
 __declspec(dllimport) void WINAPI GetLocalTime(ST_*);
 __declspec(dllimport) u64 WINAPI VirtualQuery(const void*,void*,u64);
@@ -157,6 +158,7 @@ static void cw(HANDLE h,const char*s){DWORD w;WriteFile(h,s,slen(s),&w,0);}
 static void ch(HANDLE h,u64 v,int n){char b[17];for(int i=n-1;i>=0;i--){b[i]="0123456789abcdef"[v&15];v>>=4;}b[n]=0;cw(h,b);}
 static void cd(HANDLE h,u32 v,int n){char b[8];for(int i=n-1;i>=0;i--){b[i]='0'+v%10;v/=10;}b[n]=0;cw(h,b);}
 static void cwhere(HANDLE h,u64 a){ if(a>=(u64)base&&a<(u64)base+imgsz){cw(h,"exe+");ch(h,a-(u64)base,8);} else ch(h,a,16); }
+#include "safety.inc"
 static long WINAPI crashh(void*ep){
   u8*er=*(u8**)ep; u8*cx=((u8**)ep)[1]; u32 code=*(u32*)er;
   if(!(code==0xc0000005||code==0xc0000374||code==0xc000001d||code==0xc0000094||code==0xc00000fd||code==0xc0000409||code==0xc0000096)) return 0;
@@ -170,11 +172,17 @@ static long WINAPI crashh(void*ep){
   cw(h,"\r\nrip ");cwhere(h,*(u64*)(cx+0xf8));
   static const char*rn[16]={"rax","rcx","rdx","rbx","rsp","rbp","rsi","rdi","r8","r9","r10","r11","r12","r13","r14","r15"};
   for(int i=0;i<16;i++){cw(h,i%4?" ":"\r\n");cw(h,rn[i]);cw(h,"=");ch(h,*(u64*)(cx+0x78+8*i),16);}
+  sn_dumpregs(h,cx);
   cw(h,"\r\nstack:");
   u64*sp=(u64*)*(u64*)(cx+0x98); int k=0;
   u64 top; __asm__ volatile("movq %%gs:8,%0":"=r"(top));
   for(int i=0;i<4096&&k<48&&(u64)(sp+i+1)<=top;i++){ u64 v=sp[i]; if(v>(u64)base+0x1000&&v<(u64)base+0x2a03000){ cw(h,k%6?" ":"\r\n ");ch(h,v-(u64)base,8);k++; } }
-  cw(h,"\r\n\r\n"); CloseHandle(h);
+  cw(h,"\r\n\r\n");
+  /* the game is quitting (its shutdown code is on the stack): everything is saved, so end quietly instead of showing a crash */
+  { static const u32 shut[]={0x768a59,0x768a5e,0x7689e6}; int q=0; u64*s2=(u64*)*(u64*)(cx+0x98);
+    for(int i=0;i<4096&&!q&&(u64)(s2+i+1)<=top;i++) for(u32 j=0;j<sizeof shut/4;j++) if(s2[i]==(u64)base+shut[j]) q=1;
+    if(q){ cw(h,"(game was quitting - closed quietly)\r\n\r\n"); CloseHandle(h); TerminateProcess((HANDLE)-1,0); } }
+  CloseHandle(h);
   return 0;
 }
 
@@ -258,6 +266,7 @@ static DWORD WINAPI jpworker(void*p){
   if(!gtid){ lg("jp typing: no window\r\n"); return 0; }
   jphook=SetWindowsHookExA(3,jpproc,0,gtid); lg(jphook?"jp typing fix on (code page 932)\r\n":"jp typing: hook failed\r\n"); return 0; }
 #include "money_1011.inc"
+#include "auction.inc"
 
 /* ---- Race commentary voice: the speech engine (spcndevl.dll SpcnInsertText) is given each runner's name.
    With English names it receives letters it cannot pronounce, so NPC horses were not called out.
@@ -297,6 +306,7 @@ static const u8* klook(const u8*s,int n){ u32 slot=hstr(s,n)&0xffff; for(int t=0
 static u8 kout[8][160]; static int kcur; static volatile long ttsl;
 #include "kana_1011.inc"
 #include "names.inc"
+#include "recname.inc"
 static const u8* kd(const u8*w,int n){ if(!kbuilt) kbuild(); if(kbuilt!=1) return 0; return klook(w,n); }
 static const u8* tokana(const u8*s){
   int L=0,ascii=1,alpha=0; while(s[L]&&L<120){ if(s[L]>=0x80) ascii=0; if((s[L]|32)>='a'&&(s[L]|32)<='z') alpha=1; L++; }
@@ -367,6 +377,8 @@ static DWORD WINAPI worker(void*p){
   DWORD t0=GetTickCount();
   { char fn[600]; path(fn,"WP10_EN_skip.txt"); HANDLE h=CreateFileA(fn,0x80000000,1,0,3,0x80,0); if(h!=(HANDLE)-1){ DWORD r=0; ReadFile(h,skip,63,&r,0); skip[r]=0; CloseHandle(h); lg("skip: "); lg(skip); lg("\r\n"); } }
   while(eq(base+0x1000,saved,64)){ if(GetTickCount()-t0>120000){lg("timeout\r\n");return 0;} SwitchToThread(); }
+  safety_net();
+  CreateThread(0,0,(DWORD (WINAPI*)(void*))bank_slots_t,0,0,0);
 #ifdef NDUMP
   loadlog();   /* diagnostics build only */
 #endif
@@ -430,7 +442,7 @@ BOOL WINAPI DllMain(HANDLE inst,DWORD reason,void*r){
   if(reason==1){ base=(u8*)GetModuleHandleA(0); cpy(saved,base+0x1000,64);
     dirlen=GetModuleFileNameA(inst,dir,512); while(dirlen&&dir[dirlen-1]!='\\')dirlen--;
     char fn[600]; path(fn,"WP10_EN_long.log"); lf=CreateFileA(fn,0x40000000,1,0,2,0x80,0);
-    lg("long-name add-on v5v for 1.0.1.1 (wraps dinput8_gpt.dll)\r\n");
+    lg("long-name add-on v5x for 1.0.1.1 (wraps dinput8_gpt.dll)\r\n");
     path(fn,"dinput8_gpt.dll"); gpt=LoadLibraryA(fn); lg(gpt?"ChatGPT loader loaded\r\n":"dinput8_gpt.dll NOT FOUND\r\n");
     if(gpt){ u8*m=(u8*)gpt; u32 pe=*(u32*)(m+0x3c); u32 imp=*(u32*)(m+pe+0x90);
       for(u8*d=m+imp; *(u32*)(d+12); d+=20){ const char*dll=(const char*)(m+*(u32*)(d+12));

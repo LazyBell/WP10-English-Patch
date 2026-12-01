@@ -197,6 +197,15 @@ if _lab:
     for va,l in _vas.items(): recs.append((0,va,l.encode()+b'\0'))
     print('gloss tabs',_vas)
 for rva,h in json.load(open(W+('v104/' if VER else 'pc/')+'wmm_tbl.json')): recs.append((0,rva,bytes.fromhex(h)))
+# Recovered 2026-12-01: menu-text changes made after v0.4 whose build scripts were lost (see translations/recovered/README.md).
+# Each entry replaces every record at that address. Set NO_RECOVERED=1 to build without them.
+_RF=W+'recovered/en_recovered_%s.json'%('104' if VER else '1011')
+if os.path.exists(_RF) and not os.environ.get('NO_RECOVERED'):
+    _RO=json.load(open(_RF,encoding='utf8'));_RS={(t,int(r,16)):v for t,r,v in _RO['set']};_RD={(t,int(r,16)) for t,r in _RO['drop']}
+    recs[:]=[x for x in recs if (x[0],x[1]) not in _RS and (x[0],x[1]) not in _RD]
+    for (t,r),v in _RS.items():
+        for dt in v: recs.append((t,r,dt.encode('latin-1')))
+    print('recovered menu-text overrides',len(_RS),'drops',len(_RD))
 if VER:
     # empty-string refs that fall inside text we overwrite -> point them at a safe empty string
     _rg=sorted((rva,rva+len(dt)) for tt,rva,dt in recs if tt==0 and rva<0x3867000)  # text strings in .rdata only (not glossary/WMM tables in .data)

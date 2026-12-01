@@ -1,0 +1,66 @@
+[
+ {
+  "fk": "0x3551bf85",
+  "tk": "0xafbec60c",
+  "pack": "0xe7a1000b",
+  "tex": 0,
+  "fmt": "0x5b",
+  "w": 4096,
+  "h": 2048,
+  "png": "e7a1000b_3551bf85_0.png"
+ },
+ {
+  "fk": "0x6a896143",
+  "tk": "0xafbec60c",
+  "pack": "0xe7a1000c",
+  "tex": 0,
+  "fmt": "0x5b",
+  "w": 4096,
+  "h": 2048,
+  "png": "e7a1000c_6a896143_0.png"
+ },
+ {
+  "fk": "0xa412f44d",
+  "tk": "0xafbec60c",
+  "pack": "0xe7a1000c",
+  "tex": 0,
+  "fmt": "0x5b",
+  "w": 4096,
+  "h": 4096,
+  "png": "e7a1000c_a412f44d_0.png"
+ },
+ {
+  "fk": "0xa412f44d",
+  "pack": "0xe7a1000c",
+  "tex": 1,
+  "fmt": "0x1",
+  "err": "1"
+ },
+ {
+  "fk": "0xb3357000",
+  "tk": "0xf20de437",
+  "pack": "0xe7a10009",
+  "kind": "non-g1t",
+  "size": 9988
+ },
+ {
+  "fk": "0xc842b907",
+  "tk": "0xafbec60c",
+  "pack": "0xe7a1000a",
+  "tex": 0,
+  "fmt": "0x5b",
+  "w": 4096,
+  "h": 2048,
+  "png": "e7a1000a_c842b907_0.png"
+ },
+ {
+  "fk": "0xc842b907",
+  "tk": "0xafbec60c",
+  "pack": "0xe7a1000a",
+  "tex": 1,
+  "fmt": "0x5b",
+  "w": 2048,
+  "h": 2048,
+  "png": "e7a1000a_c842b907_1.png"
+ }
+]

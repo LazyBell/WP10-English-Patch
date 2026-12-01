@@ -104,3 +104,9 @@ start there).
 Not included (they're the game's own files, and most are too big for GitHub's 100 MB file limit):
 the game's data files (`.DAT`, `.UNB`, `.UNH`, `.bin` extracts, texture packages), the exe, and the
 cutscene videos. Copy those from your own game. The finished subtitled videos are in the release zip.
+
+## Recovered changes (2026-12-01)
+
+Some work done after v0.4 was lost with its build workspace. It was recovered from the installed game files into
+`translations/recovered/` and the build scripts apply it automatically - see `translations/recovered/README.md`
+for what is there, what was lost, and how it was checked. Exact copies of the installed files are in `prebuilt/current/`.

@@ -45,4 +45,11 @@ if VER:
         parts[i]=e.ljust(len(njp[i]),b' '); st['resized']+=1
     src=b'\x00'.join(njp)
 out=b'\x00'.join(parts);assert len(out)==len(src)
+# Recovered 2026-12-01: Legends line breaks changed after v0.4 (translations/recovered/README.md); NO_RECOVERED=1 skips it
+_RF=W+'recovered/wcm_recovered_%s.json'%('104' if VER else '1011')
+if os.path.exists(_RF) and not os.environ.get('NO_RECOVERED'):
+    _RO=json.load(open(_RF));assert len(out)==_RO['size'],('WCM size changed - recovered byte patch no longer fits',len(out),_RO['size'])
+    out=bytearray(out)
+    for i,c in _RO['patch']: out[i]=c
+    out=bytes(out);print('recovered WCM bytes',len(_RO['patch']))
 os.makedirs(W+('pc_out104' if VER else 'pc_out'),exist_ok=True);open(W+('pc_out104/WCM.DAT' if VER else 'pc_out/WCM.DAT'),'wb').write(out);print(st)

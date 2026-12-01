@@ -491,16 +491,330 @@ static void repadd(const char*tag,const u8*p,int before,int len){
 #else
 #define REPORT(tag,p,b,l) do{}while(0)
 #endif
+/* Koei Sports all-time records (old saves): 31-byte name slots in the exe data, katakana left from before the patch.
+   Horse names -> the game's English (real horses), else dictionary words / romaji; owner/breeder names via this session's map. */
+static u32 nrec31; static u8*k31lo,*k31hi;
+static int f31kata(const u8*f){ int k=0; while(k<30&&f[k]){ if(!((f[k]==0x83&&f[k+1]>=0x40&&f[k+1]<=0x96)||(f[k]==0x81&&f[k+1]==0x5b))) return -1; k+=2; } return (k>=4&&k<=30&&f[k]==0)?k:-1; }
+static int f31name(const u8*f){ if(f31kata(f)>0) return 1; int k=0; while(k<30&&f[k]>=0x20&&f[k]<0x7f) k++; if(k>=3&&f[k]==0) return 1; return sjt(f,31)>=4; }
+static int nb(u8*p,int S){ return f31name(p-2*S)+f31name(p-S)+f31name(p+S)+f31name(p+2*S); }
+static int rec31(u8*p){
+  if(p[-2]>=0x20&&p[-2]<0x7f&&p[-3]>=0x20&&p[-3]<0x7f) return 0;   /* leftover tail right after a shorter English name, not a slot start */
+  int fl=f31kata(p);
+  if(fl>0){ if(nb(p,31)<2) return 0;
+    u8 r[24]; int n=kata2codes(p,fl,r); if(n<2) return 0; char o[64]; int l=hname(r,n,o,30); if(l<=0||l>30) return 0; putf(p,31,o,0); nrec31++; if(!k31lo||p<k31lo) k31lo=p; if(p>k31hi) k31hi=p; return 31; }
+  if(!k31lo||p+0x800<k31lo||p>k31hi+0x1000) return 0;   /* owner/breeder slots only in the block of converted horse slots */
+  int sl=sjt(p,31); if(sl<4) return 0;
+  static const int SS[3]={33,31,13};
+  for(int i=0;i<3;i++){ int S=SS[i]; if(sl>=S) continue; if(nb(p,S)>=2){ if(!histowner(p,S)) return 0; nrec31++; return S; } }
+  return 0; }
+/* Race rotation preset names in OLD saves (Funcs > Rotation): the save keeps the Japanese preset names,
+   copied into a 21-byte name table in the game's data (1.0.4 at +0x3fd4840). New games already get English. */
+static const char*const ROTN[][2]={{"\x8c\xc3\x94\x6e\x89\xa4\x93\xb9","Older Path"},
+  {"\x8c\xc3\x94\x6e\x92\xb7\x8b\x97\x97\xa3","Older Long"},
+  {"\x8c\xc3\x94\x6e\x92\x86\x8b\x97\x97\xa3","Older Middle"},
+  {"\x8c\xc3\x94\x6e\x83\x7d\x83\x43\x83\x8b","Older Mile"},
+  {"\x8c\xc3\x94\x6e\x83\x58\x83\x76\x83\x8a\x83\x93\x83\x67","Older Sprint"},
+  {"\x8c\xc3\x96\xc4\x94\x6e","Old Mare"},
+  {"\x8c\xc3\x94\x6e\x83\x5f\x81\x5b\x83\x67","Older Dirt"},
+  {"\x8c\xc3\x94\x6e\x83\x5f\x81\x5b\x83\x67\x83\x58\x83\x76\x83\x8a\x83\x93\x83\x67","Older Dirt Sprint"},
+  {"\x8c\xc3\x96\xc4\x94\x6e\x83\x5f\x81\x5b\x83\x67","Older Mare Dirt"},
+  {"\x8c\xc3\x94\x6e\x83\x5f\x81\x5b\x83\x67\x92\x86\x93\x8c\x89\x93\x90\xaa","Dirt Middle East"},
+  {"\x82\x52\x8d\xce\x89\xb2\x94\x6e\x82\x52\x8a\xa5","3yo Colt Triple"},
+  {"\x82\x52\x8d\xce\x89\xb2\x94\x6e\x92\x86\x8b\x97\x97\xa3","3yo Colt Middle"},
+  {"\x82\x52\x8d\xce\x83\x7d\x83\x43\x83\x8b","3yo Mile"},
+  {"\x82\x52\x8d\xce\x83\x58\x83\x76\x83\x8a\x83\x93\x83\x67","3yo Sprint"},
+  {"\x82\x52\x8d\xce\x96\xc4\x94\x6e\x82\x52\x8a\xa5","3yo Filly Triple"},
+  {"\x82\x52\x8d\xce\x96\xc4\x94\x6e\x83\x7d\x83\x43\x83\x8b","3yo Filly Mile"},
+  {"\x82\x52\x8d\xce\x83\x5f\x81\x5b\x83\x67\x82\x52\x8a\xa5","3yo Dirt Triple"},
+  {"\x82\x52\x8d\xce\x83\x5f\x81\x5b\x83\x67\x8a\x43\x8a\x4f\x89\x93\x90\xaa","3yo Dirt Abroad"},
+  {"\x82\x52\x8d\xce\x96\xc4\x94\x6e\x83\x5f\x81\x5b\x83\x67","3yo Filly Dirt"},
+  {"\x82\x52\x8d\xce\x83\x5f\x81\x5b\x83\x67\x83\x58\x83\x76\x83\x8a\x83\x93\x83\x67","3yo Dirt Sprint"},
+  {"\x82\x51\x8d\xce\x92\x5a\x8b\x97\x97\xa3","2yo Sprint"},
+  {"\x82\x51\x8d\xce\x92\x86\x8b\x97\x97\xa3","2yo Middle"},
+  {"\x82\x51\x8d\xce\x96\xc4\x94\x6e","2yo Filly"},
+  {"\x83\x54\x83\x7d\x81\x5b\x82\x51\x82\x4f\x82\x4f\x82\x4f","Summer 2000"},
+  {"\x83\x54\x83\x7d\x81\x5b\x83\x58\x83\x76\x83\x8a\x83\x93\x83\x67","Summer Sprint"},
+  {"\x83\x54\x83\x7d\x81\x5b\x83\x7d\x83\x43\x83\x8b","Summer Mile"},
+  {"\x83\x4f\x83\x8d\x81\x5b\x83\x6f\x83\x8b\x82\x72\x82\x62","Global Sprint Chall."},
+  {"\x8c\xc3\x94\x6e\x83\x5f\x81\x5b\x83\x67\x92\x86\x8b\x97\x97\xa3","Older Dirt Middle"},
+  {"\x8c\xc3\x94\x6e\x83\x5f\x81\x5b\x83\x67\x92\x5a\x8b\x97\x97\xa3","Older Dirt Sprint"},
+  {"\x8c\xc3\x96\xc4\x94\x6e\x83\x5f\x81\x5b\x83\x67\x92\x5a\x8b\x97\x97\xa3","Mare Dirt Short"},
+  {"\x8c\xc3\x94\x6e\x8e\xc5\x92\x86\x8b\x97\x97\xa3","Older Turf Middle"},
+  {"\x8c\xc3\x94\x6e\x8e\xc5\x92\x5a\x8b\x97\x97\xa3","Older Turf Sprint"},
+  {"\x8c\xc3\x96\xc4\x94\x6e\x8e\xc5","Older Mare T"},
+  {"\x82\x52\x8d\xce\x89\xb2\x94\x6e\x83\x5f\x81\x5b\x83\x67","3yo Colt Dirt"},
+  {"\x82\x52\x8d\xce\x89\xb2\x94\x6e\x8e\xc5","3yo Colt Turf"},
+  {"\x82\x52\x8d\xce\x96\xc4\x94\x6e\x8e\xc5","3yo Filly Turf"},
+  {"\x82\x51\x8d\xce\x89\xb2\x94\x6e\x83\x5f\x81\x5b\x83\x67","2yo Colt Dirt"},
+  {"\x82\x51\x8d\xce\x96\xc4\x94\x6e\x83\x5f\x81\x5b\x83\x67","2yo Filly Dirt"}};
+static u32 nrot;
+static int rotconv(u8*p){
+  for(u32 i=0;i<sizeof(ROTN)/sizeof(ROTN[0]);i++){ const u8*j=(const u8*)ROTN[i][0]; int l=0; while(j[l]) l++;
+    if(p[0]!=j[0]||!eq(p,j,l)||p[l]!=0) continue;
+    if(!((p[21]==0||islead(p[21]))&&(p[-21]==0||p[-21]==0xff||islead(p[-21])||p[-21]<0x80))) return 0;
+    const char*e=ROTN[i][1]; int k=0; for(;e[k]&&k<20;k++) p[k]=(u8)e[k]; for(;k<20;k++) p[k]=0; nrot++; return 21; }
+  return 0; }
+/* People names that an earlier patch split at 16 letters ("Kashimoto Junich" + "i"): saves made with it keep the
+   broken split. Put the surname and given name back in their own fields ("Kashimoto" + " Junichi"). */
+static const char*const NSPL[][4]={{"Hisakiyama Masas","hi","Hisakiyama"," Masashi"},
+  {"Ginbayashihayash","i Shokai","Ginbayashi"," Trading"},
+  {"Numaguchi Mitsur","u","Numaguchi"," Mitsuru"},
+  {"Kote Sashiyukich","i","Kote"," Sashiyukichi"},
+  {"Matsuhata Tatsuk","ichi","Matsuhata"," Tatsukichi"},
+  {"Hayakeyama Tatsu","ji","Hayakeyama"," Tatsuji"},
+  {"Amasaki Yoshihik","o","Amasaki"," Yoshihiko"},
+  {"Teranakakura Suk","e","Teranakakura"," Suke"},
+  {"Tanizaki Sadahar","u","Tanizaki"," Sadaharu"},
+  {"Takeshima Yasuyo","shi","Takeshima"," Yasuyoshi"},
+  {"Chikazawayo Shin","obu","Chikazawayo"," Shinobu"},
+  {"Miyazaka Tadahir","o","Miyazaka"," Tadahiro"},
+  {"Takibashi Hideta","da","Takibashi"," Hidetada"},
+  {"Umezawa Yoshinor","i","Umezawa"," Yoshinori"},
+  {"Yamamura Nobuyos","hi","Yamamura"," Nobuyoshi"},
+  {"Horiguchi Masash","i","Horiguchi"," Masashi"},
+  {"Kashimoto Junich","i","Kashimoto"," Junichi"},
+  {"Kawasumi Tomohik","o","Kawasumi"," Tomohiko"},
+  {"Hiranoya Masahir","o","Hiranoya"," Masahiro"},
+  {"Gaya Uchihidetsu","gu","Gaya"," Uchihidetsugu"},
+  {"Kobayashi Ototar","o","Kobayashi"," Ototaro"},
+  {"Hara Yamateruyos","hi","Hara"," Yamateruyoshi"},
+  {"Horimoto Toshika","zu","Horimoto"," Toshikazu"},
+  {"Murata Katsuyosh","i","Murata"," Katsuyoshi"},
+  {"Nakazawahatsu Ji","ro","Nakazawahatsu"," Jiro"},
+  {"Ishigami Yoshiya","su","Ishigami"," Yoshiyasu"},
+  {"Takamoto Takahir","o","Takamoto"," Takahiro"},
+  {"Shitamura Takano","ri","Shitamura"," Takanori"},
+  {"Kiyohara Masayos","hi","Kiyohara"," Masayoshi"},
+  {"Umegawa Mitsutos","hi","Umegawa"," Mitsutoshi"},
+  {"Okushima Shizuha","ru","Okushima"," Shizuharu"},
+  {"Nakakita Shitahi","ro","Nakakita"," Shitahiro"},
+  {"Murashita Toshik","atsu","Murashita"," Toshikatsu"},
+  {"Toyoshima Tadats","ugu","Toyoshima"," Tadatsugu"},
+  {"Aomatsu Shigeyuk","i","Aomatsu"," Shigeyuki"},
+  {"Matsuzaki Masato","shi","Matsuzaki"," Masatoshi"},
+  {"Takeshima Yoshij","i","Takeshima"," Yoshiji"},
+  {"Nagamura Sanetos","hi","Nagamura"," Sanetoshi"},
+  {"Yamashiro Kiyosh","i","Yamashiro"," Kiyoshi"},
+  {"Takibashi Toshik","azu","Takibashi"," Toshikazu"},
+  {"Sugasawa Tomohid","e","Sugasawa"," Tomohide"},
+  {"Tsukaguchi Yoshi","taka","Tsukaguchi"," Yoshitaka"},
+  {"Suzumoto Yoshita","ke","Suzumoto"," Yoshitake"},
+  {"Nagamura Sanetos","hi","Nagamura"," Sanetoshi"},
+  {"Nakakita Hiroyuk","i","Nakakita"," Hiroyuki"},
+  {"Kiyotake Toshina","ri","Kiyotake"," Toshinari"},
+  {"Nakahara Yukiyas","u","Nakahara"," Yukiyasu"},
+  {"Tatsukawa Masafu","mi","Tatsukawa"," Masafumi"},
+  {"Shiojiriteru Yuk","i","Shiojiriteru"," Yuki"},
+  {"Nagayama Nobuhid","e","Nagayama"," Nobuhide"},
+  {"Kitamura Yukimic","hi","Kitamura"," Yukimichi"},
+  {"Yoshitakesumi Ak","i","Yoshitakesumi"," Aki"},
+  {"Sugasawamitsu Yu","ki","Sugasawamitsu"," Yuki"},
+  {"Horisawanino Suk","e","Horisawanino"," Suke"},
+  {"Minamikawa Toshi","ji","Minamikawa"," Toshiji"},
+  {"Motoya Nefumiyos","hi","Motoya"," Nefumiyoshi"},
+  {"Shiroyanagi Tosh","iyuki","Shiroyanagi"," Toshiyuki"},
+  {"Sugikawa Mitsuku","ni","Sugikawa"," Mitsukuni"},
+  {"Matsumae Toshita","ke","Matsumae"," Toshitake"},
+  {"Nishi Wakitakash","i","Nishi"," Wakitakashi"},
+  {"Kiyomune Shokusa","n","Kiyomune"," Shokusan"},
+  {"Tsunekawa Akitak","a","Tsunekawa"," Akitaka"},
+  {"Suzumoto Shunkic","hi","Suzumoto"," Shunkichi"},
+  {"Miyashita Masahi","ro","Miyashita"," Masahiro"},
+  {"Kanamori Yoshiak","i","Kanamori"," Yoshiaki"},
+  {"Fukuyama Yasufum","i","Fukuyama"," Yasufumi"},
+  {"Nakatsukasa Take","o","Nakatsukasa"," Takeo"},
+  {"Nagamura Tadakat","su","Nagamura"," Tadakatsu"},
+  {"Tsukahara Yoshih","aru","Tsukahara"," Yoshiharu"},
+  {"Teranakatada Mit","su","Teranakatada"," Mitsu"},
+  {"Nishimura Michiy","o","Nishimura"," Michiyo"},
+  {"Kunitomo Masayuk","i","Kunitomo"," Masayuki"},
+  {"Tanizawa Tadatsu","gu","Tanizawa"," Tadatsugu"},
+  {"Futahashi Shigem","i","Futahashi"," Shigemi"},
+  {"Yamamura Yukinor","i","Yamamura"," Yukinori"},
+  {"Nagamura Katsush","iro","Nagamura"," Katsushiro"},
+  {"Kashiwadaden Jir","o","Kashiwadaden"," Jiro"},
+  {"Kitatanimori Mas","a","Kitatanimori"," Masa"},
+  {"Kawamotoshunji R","o","Kawamotoshunji"," Ro"},
+  {"Suzumoto Takeich","i","Suzumoto"," Takeichi"},
+  {"Kawada Katsuyosh","i","Kawada"," Katsuyoshi"},
+  {"Sasayamafutoshi ","Farm","Sasayamafutoshi"," Farm"},
+  {"Kawamoto Toshino","bu","Kawamoto"," Toshinobu"},
+  {"Kawasaki Yoshiyu","ki","Kawasaki"," Yoshiyuki"},
+  {"Murata Katokuhik","o","Murata"," Katokuhiko"},
+  {"Yoshizawa Yasush","i","Yoshizawa"," Yasushi"},
+  {"Shimaokaryushi R","o","Shimaokaryushi"," Ro"},
+  {"Obayashi Toshiyu","ki","Obayashi"," Toshiyuki"},
+  {"Shimauchi Tradin","g","Shimauchi"," Trading"},
+  {"Hatakawatoyo Yuk","i","Hatakawatoyo"," Yuki"},
+  {"Take Zawanobuyas","u","Take"," Zawanobuyasu"},
+  {"Hirayama Yoshiyu","ki","Hirayama"," Yoshiyuki"},
+  {"Takachi Yaseisuk","e","Takachi"," Yaseisuke"},
+  {"Shinozaki Densuk","e","Shinozaki"," Densuke"},
+  {"Shimokochi Magos","aku","Shimokochi"," Magosaku"},
+  {"Hoshimihatsu Jir","o","Hoshimihatsu"," Jiro"},
+  {"Kamiwaki Tsuguhi","ko","Kamiwaki"," Tsuguhiko"},
+  {"Okazaki Toshikaz","u","Okazaki"," Toshikazu"},
+  {"Murakawatada Yuk","i","Murakawatada"," Yuki"},
+  {"Yamamura Toshiya","su","Yamamura"," Toshiyasu"},
+  {"Yoshizaki Yoshij","i","Yoshizaki"," Yoshiji"},
+  {"Yoshimura Isosuk","e","Yoshimura"," Isosuke"},
+  {"Awayama Michiyuk","i","Awayama"," Michiyuki"},
+  {"Takamoto Shigeyu","ki","Takamoto"," Shigeyuki"},
+  {"Hara Guchiseisuk","e","Hara"," Guchiseisuke"},
+  {"Mizushinanao Suk","e","Mizushinanao"," Suke"},
+  {"Shirokane Tradin","g","Shirokane"," Trading"},
+  {"Sakakimoto Hidek","i","Sakakimoto"," Hideki"},
+  {"Nishitani Shigen","ori","Nishitani"," Shigenori"},
+  {"Mori Matsutakash","i","Mori"," Matsutakashi"},
+  {"Yamamura Shichir","o","Yamamura"," Shichiro"},
+  {"Tashima Hidetosh","i","Tashima"," Hidetoshi"},
+  {"Nakabayashi Shir","o","Nakabayashi"," Shiro"},
+  {"Nakatsugawa Shic","hiro","Nakatsugawa"," Shichiro"},
+  {"Nagamura Toshimi","tsu","Nagamura"," Toshimitsu"},
+  {"Kitamura Furutar","o","Kitamura"," Furutaro"},
+  {"Murashita Tatsum","i","Murashita"," Tatsumi"},
+  {"Mitsuishikawashi","mo Farm","Mitsuishi"," Kawashimo Farm"},
+  {"Fujikawa Hidenor","i","Fujikawa"," Hidenori"},
+  {"Yamakawa Toshihi","ro","Yamakawa"," Toshihiro"},
+  {"Maporosaraburedd","okurabu","Maporo"," TB Club"},
+  {"Ishiyama Yoshika","tsu","Ishiyama"," Yoshikatsu"},
+  {"Toritani Tsuyosh","i","Toritani"," Tsuyoshi"},
+  {"Nakanishi Tadaom","i","Nakanishi"," Tadaomi"},
+  {"Kanemura Motohir","o","Kanemura"," Motohiro"},
+  {"Kitagawa Katsuno","ri","Kitagawa"," Katsunori"},
+  {"Kashiwakurakoji ","Ro","Kashiwakurakoji"," Ro"},
+  {"Yamamoto Teruyuk","i","Yamamoto"," Teruyuki"},
+  {"Yoyogika Tsuyosh","i","Yoyogika"," Tsuyoshi"},
+  {"Okayama Jimamich","iko","Okayama"," Jimamichiko"},
+  {"Takihashi Akikaz","u","Takihashi"," Akikazu"},
+  {"Nagamura Terahik","o","Nagamura"," Terahiko"},
+  {"Yamakawa Kazuhir","o","Yamakawa"," Kazuhiro"},
+  {"Hashiuchi Takash","i","Hashiuchi"," Takashi"},
+  {"Fujikawa Takayos","hi","Fujikawa"," Takayoshi"},
+  {"Kuribayashi Mina","ko","Kuribayashi"," Minako"},
+  {"Shimomura Tsunem","ichi","Shimomura"," Tsunemichi"},
+  {"Nukushima Takash","i","Nukushima"," Takashi"},
+  {"Yamashita Seiich","i","Yamashita"," Seiichi"},
+  {"Yamana Kasawayos","hi","Yamana"," Kasawayoshi"},
+  {"Yoshino Tachifum","i","Yoshino"," Tachifumi"},
+  {"Hatanakayu Kihik","o","Hatanakayu"," Kihiko"},
+  {"Tsukahara Yasush","i","Tsukahara"," Yasushi"},
+  {"Ryuchikushinshi ","Nichi","Ryuchikushinshi"," Nichi"},
+  {"Kodenmagenno Suk","e","Kodenmagenno"," Suke"},
+  {"Haruyama Tomonor","i","Haruyama"," Tomonori"},
+  {"Ryusaki Nobishir","o","Ryusaki"," Nobishiro"},
+  {"Ishitsukawashi Y","uki","Ishitsukawashi"," Yuki"},
+  {"Sekihanhorudingu","su HD","Sekihan"," Holdings"},
+  {"Take Shitakonosu","ke","Take"," Shitakonosuke"},
+  {"Washizawa Junich","i","Washizawa"," Junichi"},
+  {"Kuramoto Yoshihi","ro","Kuramoto"," Yoshihiro"},
+  {"Kuramoto Yasuhir","o","Kuramoto"," Yasuhiro"},
+  {"Takihashi Takash","i","Takihashi"," Takashi"},
+  {"Nakamura Shunich","i","Nakamura"," Shunichi"},
+  {"Futogawa Ramasat","omi","Futogawa"," Ramasatomi"},
+  {"Kuride Machichik","a","Kuride"," Machichika"},
+  {"Kawagishi Toshij","i","Kawagishi"," Toshiji"},
+  {"Daimyojin Tradin","g","Daimyojin"," Trading"},
+  {"Miyamoto Tadayas","u","Miyamoto"," Tadayasu"},
+  {"Matsumoto Michik","azu","Matsumoto"," Michikazu"},
+  {"Sakagami Toshiyu","ki","Sakagami"," Toshiyuki"},
+  {"Marukawata Mahir","o","Marukawata"," Mahiro"},
+  {"Ashikaga Kazunob","u","Ashikaga"," Kazunobu"},
+  {"Yoshino Katsuhir","o","Yoshino"," Katsuhiro"},
+  {"Kanemitsu Tradin","g","Kanemitsu"," Trading"},
+  {"Ashitada Matayos","hi","Ashitada"," Matayoshi"},
+  {"Matsumae Shunsuk","e","Matsumae"," Shunsuke"},
+  {"Matsushima Shoic","hi","Matsushima"," Shoichi"},
+  {"Hirayama Hiromas","a","Hirayama"," Hiromasa"},
+  {"Yonehata Yoshika","zu","Yonehata"," Yoshikazu"},
+  {"Masudami Tsuyosh","i","Masudami"," Tsuyoshi"},
+  {"Tsujimura Kazufu","sa","Tsujimura"," Kazufusa"},
+  {"Yamamura Mitsuma","sa","Yamamura"," Mitsumasa"},
+  {"Takihashi Toshij","i","Takihashi"," Toshiji"},
+  {"Ashitadayoshi Mi","chi","Ashitadayoshi"," Michi"},
+  {"Sanbagarasuichi ","Ro","Sanbagarasuichi"," Ro"},
+  {"Seki Gaharayoshi","to","Seki"," Gaharayoshito"},
+  {"Maekawa Toshimit","su","Maekawa"," Toshimitsu"},
+  {"Hyakumangokumi K","ihiko","Hyakumangokumi"," Kihiko"},
+  {"Kadokura Shunich","i","Kadokura"," Shunichi"},
+  {"Yoshiguchitatsu ","Nori","Yoshiguchitatsu"," Nori"},
+  {"Komiya Matsuneka","zu","Komiya"," Matsunekazu"},
+  {"Naganoreshinguku","rabu","Nagano"," Racing Club"},
+  {"Nishi Mototakash","i","Nishi"," Mototakashi"},
+  {"Yamanakasoichi R","o","Yamanakasoichi"," Ro"},
+  {"Hayashi Ryunosuk","e","Hayashi"," Ryunosuke"},
+  {"Sawayama Masahik","o","Sawayama"," Masahiko"},
+  {"Yoshimura Tomoyu","ki","Yoshimura"," Tomoyuki"},
+  {"Higashimura Mire","i","Higashimura"," Mirei"},
+  {"Komatsu Takamich","i","Komatsu"," Takamichi"},
+  {"Takeda Jurokusuk","e","Takeda"," Jurokusuke"},
+  {"Mitsuda Toshitak","a","Mitsuda"," Toshitaka"},
+  {"Matsumura Kokush","i","Matsumura"," Kokushi"},
+  {"Okamura Shinnosu","ke","Okamura"," Shinnosuke"},
+  {"Yatsugiri Noriyo","shi","Yatsugiri"," Noriyoshi"},
+  {"Watanabe Shunich","iro","Watanabe"," Shunichiro"},
+  {"Munakata Mitsuhi","ro","Munakata"," Mitsuhiro"},
+  {"Tsuji Mototakash","i","Tsuji"," Mototakashi"},
+  {"Furuhata Yoshiha","ru","Furuhata"," Yoshiharu"},
+  {"Minaguchishogi Y","o","Minaguchishogi"," Yo"},
+  {"Nichinan Masanor","i","Nichinan"," Masanori"},
+  {"Takihashi Katsuj","i","Takihashi"," Katsuji"},
+  {"Iwahashi Kazuhir","a","Iwahashi"," Kazuhira"},
+  {"Nagaguchi Tradin","g","Nagaguchi"," Trading"},
+  {"Kawashima Kiyosh","i","Kawashima"," Kiyoshi"},
+  {"Matsushita Kotar","o","Matsushita"," Kotaro"},
+  {"Kobayakawashu Ic","hi","Kobayakawashu"," Ichi"},
+  {"Kuroishi Kanichi","ro","Kuroishi"," Kanichiro"},
+  {"Kawaminami Katsu","toshi","Kawaminami"," Katsutoshi"},
+  {"Kashiwaba Hachir","o","Kashiwaba"," Hachiro"},
+  {"Torikawa Saburot","a","Torikawa"," Saburota"},
+  {"Shimoyama Shinic","hiro","Shimoyama"," Shinichiro"},
+  {"Kumamoto Masatos","hi","Kumamoto"," Masatoshi"},
+  {"Morisato Junichi","ro","Morisato"," Junichiro"},
+  {"Sakashita Yukito","mo","Sakashita"," Yukitomo"},
+  {"Shimokochi Kazut","aka","Shimokochi"," Kazutaka"},
+  {"Komatsu Masamich","i","Komatsu"," Masamichi"},
+  {"Maeshima Hiroyuk","i","Maeshima"," Hiroyuki"},
+  {"Shintomi Tsuyosh","i","Shintomi"," Tsuyoshi"},
+  {"Suzumoto Masatak","e","Suzumoto"," Masatake"},
+  {"Yamashiro Hitosh","i","Yamashiro"," Hitoshi"},
+  {"Kurebayashi Yosh","itoki","Kurebayashi"," Yoshitoki"},
+  {"Horikiritoge Pla","nning","Horikiritoge"," Planning"},
+  {"Moribayashi Shin","ji","Moribayashi"," Shinji"},
+  {"Hashiuchi Hiroyu","ki","Hashiuchi"," Hiroyuki"},
+  {"Urashima Tadahir","o","Urashima"," Tadahiro"},
+  {"Noriyoshi Junich","i","Noriyoshi"," Junichi"},
+  {"Kadomatsu Yoshik","i","Kadomatsu"," Yoshiki"},
+  {"Atarashi Masatak","a","Atarashi"," Masataka"},
+  {"Numaguchi Kentar","o","Numaguchi"," Kentaro"},
+  {"Nabeshima Tokuno","ri","Nabeshima"," Tokunori"},
+  {"Nishijima Koichi","ro","Nishijima"," Koichiro"},
+  {"Ichiyamada Takus","hi","Ichiyamada"," Takushi"},
+  {"Tosshineichidi H","D","Tosshineichidi"," HD"},
+  {"Ushiodake Kunihi","ko","Ushiodake"," Kunihiko"}};
+static u32 nspl;
+static int splitfix(u8*p){
+  for(u32 i=0;i<sizeof(NSPL)/sizeof(NSPL[0]);i++){ const char*a=NSPL[i][0]; if(p[0]!=(u8)a[0]||p[1]!=(u8)a[1]) continue;
+    int la=0; while(a[la]) la++; if(!eq(p,(const u8*)a,la)||p[la]!=0) continue;
+    const char*b=NSPL[i][1]; int lb=0; while(b[lb]) lb++; if(!eq(p+17,(const u8*)b,lb)||p[17+lb]!=0) continue;
+    const char*c=NSPL[i][2]; const char*d=NSPL[i][3]; int k;
+    for(k=0;c[k];k++) p[k]=(u8)c[k]; for(;k<17;k++) p[k]=0;
+    for(k=0;d[k];k++) p[17+k]=(u8)d[k]; for(;k<17;k++) p[17+k]=0;
+    nspl++; return 34; }
+  return 0; }
 __attribute__((noinline)) static void nscanreg(u8*rb,u64 rs){
   if(rs<0x110) return; u8*end=rb+rs-0xd0;
   nrb=rb; for(u8*p=rb+16;p<end;p++){
     if(!nphase&&ltab&&p[0]&&p[0]<=0x56&&p[15]==0&&((p[-4]==0xa0&&p[-3]==0x0f&&p[-2]==0&&p[-1]==0)||(p[16]==0xff&&p[17]==0xff&&p[18]==1&&p[19]==0))){
       LREC*e=lfind(p); if(e){ cpy(p,e->e,16); nlt++; p+=15; continue; } }   /* sire-line table (Line column) */
     if(nphase&&!nmapd&&p[0]==0xff&&p[1]==0xff&&p[2]==1&&p[3]==0&&p[4]==0xff&&p[8]>=0x81){ if(hrecconv(p)){ p+=7; continue; } }
+    if(nphase&&p[16]==0&&p[0]>='A'&&p[0]<='Z'&&p[15]>='a'&&p[15]<='z'&&p[-1]==0){ int sr=splitfix(p); if(sr){ p+=sr-1; continue; } }
     if(!islead(p[0])) continue;
     if(!nmapd&&p[0]==0x83&&p[-1]==0x07&&p[-3]==0x07&&p>=(u8*)base&&p<(u8*)base+imgsz&&recconv(p)){ p+=63; continue; }
     if(nmapd){ if(p[0]==0x83&&p[-1]==0x07&&p[-3]==0x07&&recconv(p)){ p+=63; continue; } if(p[0]==0x83){ int l=famconv(p); if(l) p+=l-1; } else if(p[0]==0x82&&p[-1]==0&&fwn){ int l=famname(p); if(l) p+=l-1; } continue; }
-    if(nphase){ if(p[47]==0&&p[95]==0&&p[143]==0&&p[0]==0x83){ if(hconv(p)){ p+=0xc7; continue; } }
+    if(nphase&&(p[-1]==0||p[-1]==0xff)&&p>=(u8*)base&&p<(u8*)base+imgsz){ int rr=rotconv(p); if(rr){ p+=rr-1; continue; } }
+    if(nphase){ if(p>=(u8*)base&&p<(u8*)base+imgsz&&(p[-1]==0||(p[30]==0&&p[61]==0&&f31name(p+31)&&f31name(p+62)))){ int r31=rec31(p); if(r31){ p+=r31-1; continue; } }
+      if(p[47]==0&&p[95]==0&&p[143]==0&&p[0]==0x83){ if(hconv(p)){ p+=0xc7; continue; } }
       if(p[0]==0x83&&p[47]==0&&p[95]==0&&p[48]==0x83){ if(pedconv(p)){ p+=95; continue; } }
       if(p[0]==0x83&&p[-7]==0x76&&p[-6]==0x09){ if(lconv(p)){ p+=35; continue; } }
       if(p[0]==0x82&&p[1]==0xb3&&p[2]==0x82&&p[3]==0xf1&&p[4]==0){ if(sanstrip(p)){ p+=3; continue; } }
@@ -586,7 +900,7 @@ static DWORD WINAPI nameworker(void*x){
       p=rb+rs; if(!rs) break; } }
     nphase=0; npass++;
     if(nhit!=h0||nrom!=r0||nown!=o0||nclub!=c0||nfarm!=f0||nhist!=y0||nline!=l0||nfold!=w0||nlt!=t0||npass==1){ lg("names pass "); lgh(npass,4); lg(" MB "); lgh(scanned>>20,4);
-      lg(" table "); lgh(nhit-h0,5); lg(" romaji "); lgh(nrom-r0,5); lg(" owners "); lgh(nown-o0,5); lg(" clubs "); lgh(nclub-c0,4); lg(" farms "); lgh(nfarm-f0,4); lg(" history "); lgh(nhist-y0,4); lg(" lines "); lgh(nline-l0,4); lg(" linetab "); lgh(nlt-t0,4); lg(" fw "); lgh(nfold-w0,3); lg(" custom "); lgh(ncust,4); lg(" san "); lgh(nsan,3); lg(" fam "); lgh(nfam,3); lg(" fname "); lgh(nfname,3); lg(" hrec "); lgh(nhrec,4); lg(" hira "); lgh(nhira,3); lg(" rec "); lgh(nrec,3); lg(" rep "); lgh(nrep2,3); lg("\r\n"); }
+      lg(" table "); lgh(nhit-h0,5); lg(" romaji "); lgh(nrom-r0,5); lg(" owners "); lgh(nown-o0,5); lg(" clubs "); lgh(nclub-c0,4); lg(" farms "); lgh(nfarm-f0,4); lg(" history "); lgh(nhist-y0,4); lg(" lines "); lgh(nline-l0,4); lg(" linetab "); lgh(nlt-t0,4); lg(" fw "); lgh(nfold-w0,3); lg(" custom "); lgh(ncust,4); lg(" san "); lgh(nsan,3); lg(" fam "); lgh(nfam,3); lg(" fname "); lgh(nfname,3); lg(" hrec "); lgh(nhrec,4); lg(" hira "); lgh(nhira,3); lg(" rec "); lgh(nrec,3); lg(" rep "); lgh(nrep2,3); lg(" r31 "); lgh(nrec31,3); lg(" rot "); lgh(nrot,3); lg(" split "); lgh(nspl,3); lg("\r\n"); }
 #ifdef NDUMP
     if(nrep){ char fn[600]; path(fn,"WP10_EN_report.txt"); HANDLE h=CreateFileA(fn,0x40000000,0,0,2,0x80,0); if(h!=(HANDLE)-1){ DWORD w; WriteFile(h,rbuf,rlen,&w,0); CloseHandle(h); } lg("names report lines "); lgh(rcnt,5); lg("\r\n"); nrep=0; }
     for(int z=0;z<15;z++){ Sleep(1000); ndump();

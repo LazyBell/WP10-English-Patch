@@ -112,7 +112,13 @@ static void wmmnum_init(void){
 
 /* pt5: string vars in dialogue (farm/owner names typed as full-width letters) printed letter-spaced ("A t o m i c").
    Mid-hook right after the engine evaluates a \x02 var into its 0x40 stack buffer: fold full-width ASCII to half-width. */
-static void fwfold(u8*s){ if(dlgkana(s)) return; u8*d=s; while(*s){ u8 c=s[0];
+/* money string vars (e.g. the auctioneer's "2億"): digits + 億/万/円 only -> real dollars */
+static int varmoney(u8*s){ u8 t[48]; int n=0,k=0; while(s[k]&&k<40&&n<44){ if(s[k]==0x82&&s[k+1]>=0x4f&&s[k+1]<=0x58){ t[n++]='0'+(s[k+1]-0x4f); k+=2; } else t[n++]=s[k++]; }
+  if(s[k]||n<2) return 0; t[n]=0;
+  i64 y; int neg,ey,un,dol; if(!parsemoney(t,n,&y,&neg,&ey,&un,&dol)||!un||dol) return 0;
+  { int dg=0; for(int i=0;i<n;i++) if(t[i]>='0'&&t[i]<='9') dg=1; if(!dg) return 0; }
+  char o[48]; int L=usd(y,neg,o,20); for(int i=0;i<L;i++) s[i]=o[i]; s[L]=0; mlog("var",0,(const u8*)"",0,o); return 1; }
+static void fwfold(u8*s){ if(varmoney(s)) return; if(dlgkana(s)) return; u8*d=s; while(*s){ u8 c=s[0];
     if((c>=0x81&&c<=0x9f)||(c>=0xe0&&c<=0xfc)){ u8 t=s[1]; if(!t){ *d++=c; s++; break; } u8 r=0;
       if(c==0x82){ if(t>=0x60&&t<=0x79) r='A'+(t-0x60); else if(t>=0x81&&t<=0x9a) r='a'+(t-0x81); else if(t>=0x4f&&t<=0x58) r='0'+(t-0x4f); }
       else if(c==0x81){ if(t==0x40) r=' '; else if(t==0x44) r='.'; else if(t==0x66) r=0x27; else if(t==0x95) r='&'; else if(t==0x7c) r='-'; }

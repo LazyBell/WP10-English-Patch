@@ -321,6 +321,9 @@ def main():
     _FINAL=[(b,o.encode('latin-1'),n.encode('latin-1')) for b,o,n in json.load(open(W+'pc/final_fix.json'))] if os.path.exists(W+'pc/final_fix.json') else []; _fin=[0]  # post-gloss byte fixes (bank-wide)
     _T,_FF=_fc.merged(); _F31=sorted(((r.encode('latin-1'),_f3.untok(v)) for r,(x,v) in _FF.items()),key=lambda t:-len(t[0])); _f31n=[0]
     _FD={}
+    _RF=W+'recovered/wmm_recovered_%s.json'%('104' if VER else '1011')
+    _REC={k:v.encode('latin-1') for k,v in json.load(open(_RF,encoding='utf8')).items()} if os.path.exists(_RF) and not os.environ.get('NO_RECOVERED') else {}
+    print('recovered dialogue messages',len(_REC))
     for bi,(pos,msgs) in enumerate(pc):
         newpos.append(len(out));cnt=len(msgs);body=bytearray();offs=[]
         for k,m in enumerate(msgs):
@@ -337,6 +340,7 @@ def main():
             m=m.replace(b'\x02\x1e\xc8\x01"Let\'s not lose to \n',b'\x01"Let\'s not lose to \x02\x1e\xc8\x01".\n')
             for _a,_b in _HC.get('FINALRX',[]): m=_re.sub(_a,_b,m)
             if 'FINALFN' in _HC: m=_HC['FINALFN'](bi,k,m)
+            if _REC: m=_REC.get(f'{bi}:{k}',m)   # recovered 2026-12-01 final messages (translations/recovered/README.md)
             _FD[f'{bi}:{k}']=m.decode('latin-1')
             offs.append(4+4*cnt+len(body));body+=m
         out+=struct.pack('<I',cnt)+struct.pack('<%dI'%cnt,*offs)+body

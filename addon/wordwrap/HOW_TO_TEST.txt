@@ -1,0 +1,11 @@
+Word-wrap test add-on (game version 1.0.4 only)
+
+Stops the game splitting English words across lines ("che / ck" -> "check" on the next line).
+
+Install (in the game folder):
+ 1. Rename your current dinput8.dll  ->  dinput8_addon.dll
+ 2. Copy dinput8_ww.dll here and rename it  ->  dinput8.dll
+ Start the game. WP10_EN_wordwrap.log should say "wordwrap: on".
+
+Undo:
+ Delete dinput8.dll, rename dinput8_addon.dll back to dinput8.dll.

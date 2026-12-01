@@ -39,3 +39,4 @@ RtlLookupFunctionEntry
 RtlVirtualUnwind
     FlushInstructionCache
 DeleteFileA
+TerminateProcess
