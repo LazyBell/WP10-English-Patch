@@ -321,6 +321,7 @@ def main():
     _FINAL=[(b,o.encode('latin-1'),n.encode('latin-1')) for b,o,n in json.load(open(W+'pc/final_fix.json'))] if os.path.exists(W+'pc/final_fix.json') else []; _fin=[0]  # post-gloss byte fixes (bank-wide)
     _T,_FF=_fc.merged(); _F31=sorted(((r.encode('latin-1'),_f3.untok(v)) for r,(x,v) in _FF.items()),key=lambda t:-len(t[0])); _f31n=[0]
     _FD={}
+    from joinfix import joinfix as _joinfix
     _RF=W+'recovered/wmm_recovered_%s.json'%('104' if VER else '1011')
     _REC={k:v.encode('latin-1') for k,v in json.load(open(_RF,encoding='utf8')).items()} if os.path.exists(_RF) and not os.environ.get('NO_RECOVERED') else {}
     print('recovered dialogue messages',len(_REC))
@@ -341,6 +342,20 @@ def main():
             for _a,_b in _HC.get('FINALRX',[]): m=_re.sub(_a,_b,m)
             if 'FINALFN' in _HC: m=_HC['FINALFN'](bi,k,m)
             if _REC: m=_REC.get(f'{bi}:{k}',m)   # recovered 2026-12-01 final messages (translations/recovered/README.md)
+            m=_joinfix(m)[0]   # add the missing space where two text pieces are glued ("butwe")
+            m=_re.sub(rb'(\^04~8~\x02D\xc8\^02\x01") has won\n(\^04~8~\x02\x1e\xc8\^02\x01")',rb'\1 went to\n\2',m)   # race-first win news: "<race> has won <horse>" -> "<race> went to <horse>" (same length, so a byte patch of an installed WMM.DAT stays valid)
+            for _a,_b in ((b'\x01" To live up to \n\x01"\'s hopes, let\'s keep going, ',b'\x01" is counting on us,\n\x01"so let\'s keep on going, '),   # 2026-12-01: name was missing before "'s hopes" / "'s best"
+                          (b'\x01"\'s hopes, let\'s keep going, ',b'\x01"Let\'s keep on going strong, '),
+                          (b'\x01" To get a jockey who brings out \n\x01"\'s best, let\'s check regularly, ',b'\x01" needs a jockey who brings out\n\x01"its best - let\'s check regularly, '),
+                          (b'\x01" To get a jockey who brings out \n\x01"\'s best, let\'s keep checking, ',b'\x01" needs a jockey who brings out\n\x01"its best - let\'s keep checking, ')):
+                m=m.replace(_a,_b)
+            for _a,_b in ((b'\x02\x1e\xc8\x01" \x02D\xc8\x01" won\n\x01"that!\n',b'\x02\x1e\xc8\x01" won \n\x01"the \x02D\xc8\x01"!\n'),   # "<horse> <race> won that!" -> "<horse> won the <race>!"
+                          (b'\x01" last week\n\x02D\xc8\x01" won that',b'\x01" won the \n\x02D\xc8\x01" last week'),
+                          (b'\x01"It\'s a small field.\n\x1bH\x01"The race tendency should settle down',b'\x01"Small field: tendency steady'+b'\x1bH'*16),
+                          (b'\x01"Currently, \x02\x1e\xc8\x01" \x02\x18n\x01"plan is "\n\x01C\x02)\x00\x00\x01" ".\n\x01"Which training policy?\n\x01"We\'ll follow your policy for the rest of the year. Note Speed, Style\n\x01"and Power Focus risk building fatigue.',
+                           b'\x01"Current plan for \x02\x1e\xc8\x01": "\x01C\x02)\x00\x00\x01"".\n\x01"Which training policy? It applies for the rest of the year.\n\x01"Note: Speed, Style and Power Focus can build up fatigue.'+b'\x1bH'*12),   # training-policy bubble: 5th line cut off
+                          (b'\x01"Then \x02\x1e\xc8\x01" \x02\x18n\x01"plan to " \x01C\x06)\x00\x00\x01" ".',b'\x01"OK, \x02\x1e\xc8\x01"\'s plan is now "\x01C\x06)\x00\x00\x01"".'+b'\x1bH')):   # race-preview bubble overflowed (5 lines); \x1bH = no-op padding
+                m=m.replace(_a,_b)
             _FD[f'{bi}:{k}']=m.decode('latin-1')
             offs.append(4+4*cnt+len(body));body+=m
         out+=struct.pack('<I',cnt)+struct.pack('<%dI'%cnt,*offs)+body

@@ -52,4 +52,8 @@ if os.path.exists(_RF) and not os.environ.get('NO_RECOVERED'):
     out=bytearray(out)
     for i,c in _RO['patch']: out[i]=c
     out=bytes(out);print('recovered WCM bytes',len(_RO['patch']))
+# 2026-12-01: pad with NULs, not spaces. The add-on's line-break rule (no line may start with a space) cannot break a long
+# run of padding spaces, so Legends write-ups showed blank or lost page 2. Part offsets are fixed, so NUL padding is safe.
+import re as _re2
+out=_re2.sub(rb' {2,}(?=\x00|$)',lambda m:b'\x00'*len(m.group()),out)
 os.makedirs(W+('pc_out104' if VER else 'pc_out'),exist_ok=True);open(W+('pc_out104/WCM.DAT' if VER else 'pc_out/WCM.DAT'),'wb').write(out);print(st)

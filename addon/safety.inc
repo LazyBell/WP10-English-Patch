@@ -8,11 +8,14 @@
    Put an empty file WP10_nopad.txt in the game folder to switch this off. */
 #define SN_PAD 48
 #define SN_MAX 8192
-typedef void* (*PA28)(void*,u64,u64);
-typedef void* (*PA38)(void*,u64,u64,u64);
+/* The pool's allocate functions take more arguments than size (r9 and stack slots). Pass every one of them on unchanged -
+   dropping them (old 3/4-argument wrappers) crashed Options > Licenses > libogg at exe+02442e78. */
+typedef void* (*PA28)(void*,u64,u64,u64,u64,u64);
+typedef void* (*PA38)(void*,u64,u64,u64,u64,u64);
 static PA28 sn_a28; static PA38 sn_a38;
-static void* sn_w28(void*t,u64 sz,u64 x){ if(sz&&sz<=SN_MAX){ void*r=sn_a28(t,sz+SN_PAD,x); if(r) return r; } return sn_a28(t,sz,x); }
-static void* sn_w38(void*t,u64 sz,u64 al,u64 x){ if(sz&&sz<=SN_MAX){ void*r=sn_a38(t,sz+SN_PAD,al,x); if(r) return r; } return sn_a38(t,sz,al,x); }
+static u64 sn_rlo,sn_rhi;   /* the pool's own grow/realloc function: blocks it asks for are not padded (padding them crashed Options > Licenses > libogg) */
+static void* sn_w28(void*t,u64 sz,u64 a,u64 b,u64 c,u64 d){ u64 ra=(u64)__builtin_return_address(0); if(sz&&sz<=SN_MAX&&!(ra>=sn_rlo&&ra<sn_rhi)){ void*r=sn_a28(t,sz+SN_PAD,a,b,c,d); if(r) return r; } return sn_a28(t,sz,a,b,c,d); }
+static void* sn_w38(void*t,u64 sz,u64 a,u64 b,u64 c,u64 d){ u64 ra=(u64)__builtin_return_address(0); if(sz&&sz<=SN_MAX&&!(ra>=sn_rlo&&ra<sn_rhi)){ void*r=sn_a38(t,sz+SN_PAD,a,b,c,d); if(r) return r; } return sn_a38(t,sz,a,b,c,d); }
 typedef void* (WINAPI*HA)(HANDLE,DWORD,u64); typedef void* (WINAPI*HRA)(HANDLE,DWORD,void*,u64);
 static HA sn_ha; static HRA sn_hra;
 static void* WINAPI sn_heapalloc(HANDLE h,DWORD f,u64 sz){ if(sz<=SN_MAX){ void*r=sn_ha(h,f&~4u,sz+SN_PAD); if(r) return r; } return sn_ha(h,f,sz); }
@@ -47,7 +50,7 @@ static void linebreak(u8*tx,u32 txs,u8*blk){
     VirtualProtect(site+1,1,0x40,&old); site[1]=0; VirtualProtect(site+1,1,old,&old); lg("line breaks: Japanese rules off\r\n"); return; }
   u8*ld=fs+0xb7; if(ld[0]!=0x48||ld[1]!=0x8d||ld[2]!=0x15){ lg("line breaks: list not found (skipped)\r\n"); return; }
   const u8*org=ld+7+*(int*)(ld+3); int n=0; while(org[n]&&n<120){ lb_list[n]=(char)org[n]; n++; }
-  static const char add[]=" abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,!?;:)]}'\"%-";   /* space too: no line starts with a space */
+  static const char add[]="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,!?;:)]}'\"%-";   /* not space: with space in the list a long text had nowhere to break and showed blank (detective bubbles, AMD licence page) */
   for(int i=0;add[i]&&n<250;i++) lb_list[n++]=add[i]; lb_list[n]=0;
   u8*to=(u8*)lb_list; if(blk){ cpy(blk+0x100,(u8*)lb_list,n+1); to=blk+0x100; }
   long long d=(long long)to-(long long)(ld+7); if(d<-0x7fffffffLL||d>0x7fffffffLL){ lg("line breaks: list too far (skipped)\r\n"); return; }
@@ -196,7 +199,7 @@ static void safety_net(void){
   if(nf==1&&rd){ u64 want=(u64)fr; int nv=0; u64*vt=0;
     for(u64*q=(u64*)rd;(u8*)(q+1)<=rd+rds;q++) if(*q==want){ vt=q-11; nv++; }
     if(nv==1 && vt[5]>(u64)tx && vt[5]<(u64)(tx+txs) && vt[7]>(u64)tx && vt[7]<(u64)(tx+txs)){
-      DWORD old; if(VirtualProtect(vt,0x60,0x04,&old)){ sn_a28=(PA28)vt[5]; sn_a38=(PA38)vt[7]; vt[5]=(u64)sn_w28; vt[7]=(u64)sn_w38; VirtualProtect(vt,0x60,old,&old); okp=1; } } }
+      DWORD old; if(VirtualProtect(vt,0x60,0x04,&old)){ sn_rlo=vt[9]; sn_rhi=vt[9]+0x160; sn_a28=(PA28)vt[5]; sn_a38=(PA38)vt[7]; vt[5]=(u64)sn_w28; vt[7]=(u64)sn_w38; VirtualProtect(vt,0x60,old,&old); okp=1; } } }
   lg(okp?"memory safety net: game pools padded\r\n":"memory safety net: game pool not found (skipped)\r\n");
   /* 2) Windows heap calls from the exe */
   u32 imp=*(u32*)(base+pe+0x90); int okh=0;

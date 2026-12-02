@@ -11,5 +11,11 @@ if os.path.exists(_RF) and not os.environ.get('NO_RECOVERED'):
     _have={r for r,b in E}
     E=[(r,_RS.get(r,b)) for r,b in E if r not in _RD]+[(r,b) for r,b in _RS.items() if r not in _have]
     print('recovered code strings',len(_RS),'drops',len(_RD))
+# hand-added code strings: [instruction address, text, note] (translations/v104/coderel_manual.json)
+if os.path.exists(W+'v104/coderel_manual.json'):
+    _M=json.load(open(W+'v104/coderel_manual.json',encoding='utf8')); _have={r for r,b in E}
+    for x in _M:
+        if x[0]+3 not in _have: E.append((x[0]+3,x[1].encode('latin-1')))
+    print('manual code strings',len(_M))
 out=b'WPCR'+struct.pack('<I',len(E))+b''.join(struct.pack('<IH',r,len(b))+b for r,b in E)
 open(sys.argv[1],'wb').write(out); print(len(E),len(out))

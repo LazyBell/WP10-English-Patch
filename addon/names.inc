@@ -518,7 +518,7 @@ static const char*const ROTN[][2]={{"\x8c\xc3\x94\x6e\x89\xa4\x93\xb9","Older Pa
   {"\x8c\xc3\x94\x6e\x83\x5f\x81\x5b\x83\x67","Older Dirt"},
   {"\x8c\xc3\x94\x6e\x83\x5f\x81\x5b\x83\x67\x83\x58\x83\x76\x83\x8a\x83\x93\x83\x67","Older Dirt Sprint"},
   {"\x8c\xc3\x96\xc4\x94\x6e\x83\x5f\x81\x5b\x83\x67","Older Mare Dirt"},
-  {"\x8c\xc3\x94\x6e\x83\x5f\x81\x5b\x83\x67\x92\x86\x93\x8c\x89\x93\x90\xaa","Dirt Middle East"},
+  {"\x8c\xc3\x94\x6e\x83\x5f\x81\x5b\x83\x67\x92\x86\x93\x8c\x89\x93\x90\xaa","Older Dirt Mideast"},
   {"\x82\x52\x8d\xce\x89\xb2\x94\x6e\x82\x52\x8a\xa5","3yo Colt Triple"},
   {"\x82\x52\x8d\xce\x89\xb2\x94\x6e\x92\x86\x8b\x97\x97\xa3","3yo Colt Middle"},
   {"\x82\x52\x8d\xce\x83\x7d\x83\x43\x83\x8b","3yo Mile"},
@@ -535,7 +535,8 @@ static const char*const ROTN[][2]={{"\x8c\xc3\x94\x6e\x89\xa4\x93\xb9","Older Pa
   {"\x83\x54\x83\x7d\x81\x5b\x82\x51\x82\x4f\x82\x4f\x82\x4f","Summer 2000"},
   {"\x83\x54\x83\x7d\x81\x5b\x83\x58\x83\x76\x83\x8a\x83\x93\x83\x67","Summer Sprint"},
   {"\x83\x54\x83\x7d\x81\x5b\x83\x7d\x83\x43\x83\x8b","Summer Mile"},
-  {"\x83\x4f\x83\x8d\x81\x5b\x83\x6f\x83\x8b\x82\x72\x82\x62","Global Sprint Chall."},
+  {"\x83\x4f\x83\x8d\x81\x5b\x83\x6f\x83\x8b\x82\x72\x82\x62","Global Sprint"},
+  {"\x8c\xc3\x96\xc4\x94\x6e","Older Mare"},
   {"\x8c\xc3\x94\x6e\x83\x5f\x81\x5b\x83\x67\x92\x86\x8b\x97\x97\xa3","Older Dirt Middle"},
   {"\x8c\xc3\x94\x6e\x83\x5f\x81\x5b\x83\x67\x92\x5a\x8b\x97\x97\xa3","Older Dirt Sprint"},
   {"\x8c\xc3\x96\xc4\x94\x6e\x83\x5f\x81\x5b\x83\x67\x92\x5a\x8b\x97\x97\xa3","Mare Dirt Short"},
@@ -548,10 +549,19 @@ static const char*const ROTN[][2]={{"\x8c\xc3\x94\x6e\x89\xa4\x93\xb9","Older Pa
   {"\x82\x51\x8d\xce\x89\xb2\x94\x6e\x83\x5f\x81\x5b\x83\x67","2yo Colt Dirt"},
   {"\x82\x51\x8d\xce\x96\xc4\x94\x6e\x83\x5f\x81\x5b\x83\x67","2yo Filly Dirt"}};
 static u32 nrot;
+/* rotation names an earlier patch wrote in English that don't fit/read well: fix them in place (21-byte slots, zero padded) */
+static const char*const ROTA[][2]={{"Old Mr","Older Mare"},{"Global Sprint Chall.","Global Sprint"},{"Summer Mille","Summer Mile"},{"Dirt Middle East","Older Dirt Mideast"}};
+static int rotfix(u8*p){
+  for(u32 i=0;i<sizeof(ROTA)/sizeof(ROTA[0]);i++){ const u8*j=(const u8*)ROTA[i][0]; int l=0; while(j[l]) l++;
+    if(p[0]!=j[0]||!eq(p,j,l)) continue;
+    for(int k=l;k<21;k++) if(p[k]) return 0;
+    if(!(p[-21]==0||p[-21]==0xff||p[-21]>=0x20)) return 0;
+    const char*e=ROTA[i][1]; int k=0; for(;e[k]&&k<20;k++) p[k]=(u8)e[k]; for(;k<20;k++) p[k]=0; nrot++; return 21; }
+  return 0; }
 static int rotconv(u8*p){
   for(u32 i=0;i<sizeof(ROTN)/sizeof(ROTN[0]);i++){ const u8*j=(const u8*)ROTN[i][0]; int l=0; while(j[l]) l++;
     if(p[0]!=j[0]||!eq(p,j,l)||p[l]!=0) continue;
-    if(!((p[21]==0||islead(p[21]))&&(p[-21]==0||p[-21]==0xff||islead(p[-21])||p[-21]<0x80))) return 0;
+    if(!((p[21]==0||islead(p[21])||(p[21]>=0x20&&p[21]<0x7f))&&(p[-21]==0||p[-21]==0xff||islead(p[-21])||p[-21]<0x80))) return 0;
     const char*e=ROTN[i][1]; int k=0; for(;e[k]&&k<20;k++) p[k]=(u8)e[k]; for(;k<20;k++) p[k]=0; nrot++; return 21; }
   return 0; }
 /* People names that an earlier patch split at 16 letters ("Kashimoto Junich" + "i"): saves made with it keep the
@@ -809,6 +819,7 @@ __attribute__((noinline)) static void nscanreg(u8*rb,u64 rs){
       LREC*e=lfind(p); if(e){ cpy(p,e->e,16); nlt++; p+=15; continue; } }   /* sire-line table (Line column) */
     if(nphase&&!nmapd&&p[0]==0xff&&p[1]==0xff&&p[2]==1&&p[3]==0&&p[4]==0xff&&p[8]>=0x81){ if(hrecconv(p)){ p+=7; continue; } }
     if(nphase&&p[16]==0&&p[0]>='A'&&p[0]<='Z'&&p[15]>='a'&&p[15]<='z'&&p[-1]==0){ int sr=splitfix(p); if(sr){ p+=sr-1; continue; } }
+    if(nphase&&(p[0]=='O'||p[0]=='G'||p[0]=='S'||p[0]=='D')&&p[-1]==0&&p>=(u8*)base&&p<(u8*)base+imgsz){ int rr=rotfix(p); if(rr){ p+=rr-1; continue; } }
     if(!islead(p[0])) continue;
     if(!nmapd&&p[0]==0x83&&p[-1]==0x07&&p[-3]==0x07&&p>=(u8*)base&&p<(u8*)base+imgsz&&recconv(p)){ p+=63; continue; }
     if(nmapd){ if(p[0]==0x83&&p[-1]==0x07&&p[-3]==0x07&&recconv(p)){ p+=63; continue; } if(p[0]==0x83){ int l=famconv(p); if(l) p+=l-1; } else if(p[0]==0x82&&p[-1]==0&&fwn){ int l=famname(p); if(l) p+=l-1; } continue; }

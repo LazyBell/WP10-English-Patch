@@ -416,7 +416,7 @@
 "確定後の特性名": "Final Trait",
 "確定サイン": "Res. Final",
 "引退式": "Retire",
-"登録名": "RegName",
+"登録名": "Name",
 "始祖系統": "Founder",
 "種牡馬施設効果": "Stln Facil. FX",
 "芝直線": "TurfStr",
@@ -560,5 +560,6 @@
 "結果": "Res.",
 "早熟": "Precoc.",
 "晩成": "Bloomer",
-"覚醒": "Awaken"
+"覚醒": "Awaken",
+"古馬ダート中東遠征": "Older Dirt Mideast"
 }

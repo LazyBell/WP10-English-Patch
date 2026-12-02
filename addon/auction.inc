@@ -37,6 +37,19 @@ static void namefold_init(u8*tx,u32 txs){
 typedef void* (*SETF3)(void*,int,const char*);
 static SETF3 bub_o; static u64 bub_seen[24]; static volatile long bub_n;
 __declspec(dllimport) unsigned short WINAPI RtlCaptureStackBackTrace(DWORD,DWORD,void**,DWORD*);
+/* Text put on screen: full-width letters/digits (names typed before input narrowing, e.g. "Ａｔｏｍｉｃ Farm")
+   are shown as plain ASCII; a full-width space only when it sits between such letters. Game text is left as is. */
+static char dsp_buf[8][1024]; static volatile long dsp_i;
+static const char* dispfold(const char*t){ if(!t) return t; const u8*s=(const u8*)t; int has=0,n=0;
+  for(const u8*q=s;*q&&n<1000;q++,n++){ if(q[0]==0x82&&((q[1]>=0x60&&q[1]<=0x79)||(q[1]>=0x81&&q[1]<=0x9a))){has=1;break;} if(((q[0]>=0x81&&q[0]<=0x9f)||(q[0]>=0xe0&&q[0]<=0xfc))&&q[1]) q++; }
+  if(!has) return t; char*d=dsp_buf[(dsp_i++)&7]; int k=0; int prevfw=0;
+  while(*s&&k<1020){ u8 c=s[0];
+    if(((c>=0x81&&c<=0x9f)||(c>=0xe0&&c<=0xfc))&&s[1]){ u8 x=s[1]; char r=0;
+      if(c==0x82){ if(x>=0x60&&x<=0x79) r=(char)('A'+x-0x60); else if(x>=0x81&&x<=0x9a) r=(char)('a'+x-0x81); else if(x>=0x4f&&x<=0x58) r=(char)('0'+x-0x4f); }
+      else if(c==0x81&&x==0x40&&prevfw&&s[2]==0x82&&((s[3]>=0x60&&s[3]<=0x79)||(s[3]>=0x81&&s[3]<=0x9a))) r=' ';
+      if(r){ d[k++]=r; prevfw=1; } else { d[k++]=(char)c; d[k++]=(char)x; prevfw=0; } s+=2; }
+    else { d[k++]=(char)*s++; prevfw=0; } }
+  if(*s) return t; d[k]=0; return d; }
 static void* bub_h(void*o,int slot,const char*t){
   if(t&&bub_n<24){ int sp=0,hit=0; for(int i=0;t[i]&&i<300;i++){ if(t[i]==' '){ if(++sp>=3){hit=1;break;} } else sp=0; }
     if(hit){ void*bt[12]; int k=RtlCaptureStackBackTrace(1,12,bt,0); u64 h=0; for(int i=0;i<k;i++) h=h*31+(u64)bt[i];
@@ -44,7 +57,7 @@ static void* bub_h(void*o,int slot,const char*t){
       if(!f){ bub_seen[bub_n++]=h; lg("BUBBLE chain slot "); lgh((u32)slot,2); lg(" :");
         for(int i=0;i<k;i++){ u64 a=(u64)bt[i]; lg(" "); lgh(a>(u64)base&&a<(u64)base+0x8000000?a-(u64)base:0,8); }
         lg(" \""); char c[64]; int j=0; for(;j<60&&t[j];j++) c[j]=(t[j]>=0x20&&t[j]<0x7f)?t[j]:'?'; c[j]=0; lg(c); lg("\"\r\n"); } } }
-  return bub_o(o,slot,t); }
+  return bub_o(o,slot,dispfold(t)); }
 static void bubdiag_init(u8*f){
   static const u8 pr[]={0x40,0x53,0x57,0xb8,0x38,0x10,0x00,0x00,0xe8};
   if(!eq(f,pr,9)||f[0xd]!=0x48||f[0xe]!=0x2b||f[0xf]!=0xe0){ lg("bubble diag: setter differs (skipped)\r\n"); return; }
@@ -55,7 +68,7 @@ static void bubdiag_init(u8*f){
   bub_o=(SETF3)t;
   DWORD old; VirtualProtect(f,13,0x40,&old);
   *(volatile u16*)f=0xfeeb; u64 h=(u64)bub_h; cpy(f+2,(u8*)&h,8); f[10]=0xff;f[11]=0xe0;f[12]=0x90; *(volatile u16*)f=0xb848;
-  FlushInstructionCache((HANDLE)-1,f,13); VirtualProtect(f,13,old,&old); lg("bubble diag: on\r\n"); }
+  FlushInstructionCache((HANDLE)-1,f,13); VirtualProtect(f,13,old,&old); lg("bubble diag + display name fold: on\r\n"); }
 static void auction_init(void){
   u32 pe=*(u32*)(base+0x3c); u16 ns=*(u16*)(base+pe+6); u8*sh=base+pe+24+*(u16*)(base+pe+20); u8*tx=0; u32 txs=0;
   for(u16 i=0;i<ns;i++){ u8*s=sh+i*40; if(eq(s,(const u8*)".text",6)){tx=base+*(u32*)(s+12);txs=*(u32*)(s+8);} }

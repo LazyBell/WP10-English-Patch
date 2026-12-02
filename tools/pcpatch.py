@@ -185,7 +185,11 @@ if os.path.exists(W+'v104/extra_rva104.json'):
         z=o+len(b)
         while d[z]==0: z+=1
         slot=z-o-1;e=enc(en)
-        if len(e)>slot: print('extra_rva104 no fit',k,en,slot);continue
+        if len(e)>slot:
+            if VER and ptr.get(va):   # too long for the slot but reached through data pointers: point them at the English
+                for p in ptr[va]: recs.append((1,p,e+b'\0'))
+                st['extra_rva_reloc']+=1; continue
+            print('extra_rva104 no fit',k,en,slot);continue
         recs.append((0,va,e+b'\0'));st['extra_rva']+=1
 import sys;sys.path.insert(0,os.path.expanduser('~/tools'));import glosspatch
 GLOSS_AZ=True

@@ -131,10 +131,15 @@ static u64 hadd(u8*list,u8*rec,int flag){
 typedef void(*DSF)(u64,u64,u64,u64,u64,u64,u64,u64,u64,u64); static DSF odset;
 static void hdset(u64 a1,u64 a2,u64 a3,u64 a4,u64 a5,u64 a6,u64 a7,u64 a8,u64 a9,u64 a10){ odset(a1,a2,a3,a4,a5,a6,a7,a8,a9,a10); if(namebox){ u8*dlg=(u8*)a1; *(u32*)(dlg+0x100)=0x13; *(u32*)(dlg+0x383c)=0x12; } }
 static short WINAPI fakekey(int vk){ if(vk==0x76 && GetTickCount()<pulse_until) return (short)0x8000; return GetAsyncKeyState(vk); }
+/* Names typed through the helper arrive as full-width letters (Ａｔｏｍｉｃ) and then show letter-spaced everywhere.
+   When a typed name is only full-width letters/digits/space/punctuation, store it as plain ASCII instead. */
+static void narrow_in(u8*buf){ if(!buf||buf[0]!=0x82&&buf[0]!=0x81) return; u8 t[96]; int i=0; for(;i<95&&buf[i];i++) t[i]=buf[i]; t[i]=0; if(buf[i]) return;
+  int al=0; for(int k=0;t[k];k+=2) if(t[k]==0x82) al=1; if(!al) return;
+  if(!fold_fw(t)) return; for(i=0;t[i];i++) buf[i]=t[i]; buf[i]=0; lg("narrowed typed name\r\n"); }
 static int hin(u8*buf,int maxb,int a,int b){
   u8*ra=(u8*)__builtin_return_address(0);
   lg("INPUT ret ");lgh((u64)(ra-base),8);lg(" max ");lgh(maxb,2);lg(" before ");lgs(buf);
-  if(ra!=base+0x82536 || maxb!=0x13){ int r=oin(buf,maxb,a,b); lg(" after ");lgs(buf);lg(" ret ");lgh((u32)r,8);lg("\r\n"); return r; }
+  if(ra!=base+0x82536 || maxb!=0x13){ int r=oin(buf,maxb,a,b); narrow_in(buf); lg(" after ");lgs(buf);lg(" ret ");lgh((u32)r,8);lg("\r\n"); return r; }
   pulse_until=GetTickCount()+250;           /* full-width typing OFF for horse names */
   u8 big[96]; for(int i=0;i<96;i++)big[i]=0; for(int i=0;i<30&&buf[i];i++)big[i]=buf[i];
   namebox=1; int r=oin(big,0x25,a,b); namebox=0;
